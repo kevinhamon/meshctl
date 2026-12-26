@@ -393,7 +393,8 @@ Every agent maintains a git-tracked `knowledge/` KB in two tiers — a **current
   landed in the docs they `updates:` (a doctor error), decisions the `state.md` digest
   predates, candidates older than 14 days, a handoff or digest that fails lint. The agent
   works it off in a `kb begin`/`finish` worktree and rewrites the digest with
-  `meshctl state set --summary-file <summary>`.
+  `meshctl state set --summary-file <summary>`. The digest's `updated` stamp determines
+  its age. Older digests without a valid stamp still use the file date.
 - **Episodic capture:** at session end the harness hook writes an extractive
   session-record (files touched, commands, tools, refs, commits, handoff) — no LLM.
 - **Intuition:** `meshctl intuition recall` / the per-prompt hook surface compact

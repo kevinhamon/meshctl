@@ -89,6 +89,24 @@ func StateSet(agent *Agent, body string, now time.Time) error {
 	return os.WriteFile(StatePath(agent), []byte(content), 0o644)
 }
 
+// stateUpdatedAt reads the stamp written by StateSet. Editing or committing
+// a line in the digest doesn't mean it has absorbed newer decisions.
+func stateUpdatedAt(path string) (time.Time, bool) {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return time.Time{}, false
+	}
+	line, _, _ := strings.Cut(strings.TrimSpace(string(b)), "\n")
+	header, ok := strings.CutPrefix(line, "<!-- meshctl state — ")
+	if !ok || !strings.HasSuffix(strings.TrimSpace(header), "-->") {
+		return time.Time{}, false
+	}
+	_, rest, _ := strings.Cut(header, " updated ")
+	stamp, _, _ := strings.Cut(rest, ". ")
+	t, err := time.Parse(time.RFC3339, stamp)
+	return t, err == nil
+}
+
 func stripStateHeader(body string) string {
 	lines := strings.Split(body, "\n")
 	for len(lines) > 0 && (strings.HasPrefix(strings.TrimSpace(lines[0]), "<!-- meshctl state") || strings.TrimSpace(lines[0]) == "") {

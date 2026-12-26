@@ -385,13 +385,19 @@ func (d *kbDater) isDirty(rel string) bool {
 	return d.dirty[rel]
 }
 
-// date is when the KB file at the knowledge-relative path last changed;
-// false when it does not exist.
+// date uses the digest's own update stamp when available. Other KB files
+// and unstamped digests use the file date. Missing files return false.
 func (d *kbDater) date(rel string) (time.Time, bool) {
 	rel = filepath.ToSlash(rel)
-	info, err := os.Stat(filepath.Join(d.agentDir, KnowledgeDir, filepath.FromSlash(rel)))
+	path := filepath.Join(d.agentDir, KnowledgeDir, filepath.FromSlash(rel))
+	info, err := os.Stat(path)
 	if err != nil {
 		return time.Time{}, false
+	}
+	if rel == StateFile && info.Mode().IsRegular() {
+		if stamp, ok := stateUpdatedAt(path); ok {
+			return stamp, true
+		}
 	}
 	if !d.repo {
 		return info.ModTime(), true
