@@ -19,6 +19,15 @@ knowledge: canonical
 # reconcile:
 #   order: [<peer>, <peer>]   # overrides the reconciliation walk order computed from pool facts
 #
+# distill: the model background distillation runs under, for every peer; a peer's
+#   agent.yaml `distill:` block overrides it. Unset keeps each harness's own default
+#   (the Claude Code subagent inherits the session's model). "inherit" or "default"
+#   keeps it explicitly. opencode takes only provider/model names.
+# distill:
+#   model: <model>                    # any harness that takes the name
+#   models:
+#     opencode: <provider>/<model>    # per-harness override
+#
 # Mesh-wide tool reference — pointers only; injected at session start,
 # checked by `meshctl doctor`; agents self-serve `<cmd> --help`.
 # tools:

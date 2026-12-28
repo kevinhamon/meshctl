@@ -29,10 +29,10 @@ type Harness interface {
 	// it to w. Empty ctx ⇒ nothing written.
 	EmitContext(w io.Writer, event, ctx string) error
 	// DistillCmd returns the argv that runs one background distillation with
-	// the given prompt, or nil if this harness has no background primitive of
+	// the given prompt under model ("" ⇒ the harness default), or nil if this harness has no background primitive of
 	// its own and relies on the in-session boundary nudge instead. This is the
 	// binding distiller.md leaves to each harness.
-	DistillCmd(prompt string) []string
+	DistillCmd(prompt, model string) []string
 	// EmitGate writes a pre-tool-use gate decision in the form this harness's
 	// hook bridge consumes. Allow ⇒ nothing written.
 	EmitGate(w io.Writer, d GateDecision) error
@@ -119,18 +119,49 @@ func (claudeHarness) WireAgent(dest string) ([]string, error) {
 // replace only copies meshctl wrote; a hand-authored distiller is left alone.
 const distillerAgentMarker = "<!-- meshctl-managed:"
 
+// distillerAgentRel is the Claude Code distiller subagent, workspace-relative.
+var distillerAgentRel = filepath.Join(".claude", "agents", "distiller.md")
+
+// renderDistillerAgent is the managed distiller subagent as it should read in
+// workspace dest. Its model is the distill setting (DistillModel), else the
+// session's own.
+func renderDistillerAgent(dest string) (string, error) {
+	tpl, err := templatesFS.ReadFile("templates/claude/distiller.md")
+	if err != nil {
+		return "", err
+	}
+	model := workspaceDistillModel(dest, HarnessClaude)
+	if model == "" {
+		model = "inherit"
+	}
+	body := strings.NewReplacer("__NAME__", filepath.Base(dest), "__DISTILL_MODEL__", model).Replace(string(tpl))
+	return renderPoolTokens(filepath.Dir(dest), body), nil
+}
+
+// distillerAgentStale reports a managed distiller subagent in dest that differs
+// from renderDistillerAgent (a template or distill-model change). Absent or
+// hand-authored ⇒ false.
+func distillerAgentStale(dest string) bool {
+	cur, err := os.ReadFile(filepath.Join(dest, distillerAgentRel))
+	if err != nil || !strings.Contains(string(cur), distillerAgentMarker) {
+		return false
+	}
+	want, err := renderDistillerAgent(dest)
+	return err == nil && string(cur) != want
+}
+
 // ensureDistillerAgent writes .claude/agents/distiller.md — the Claude Code
 // binding of the harness-neutral distiller procedure that the boundary nudge
 // asks the model to spawn. Without it the nudge names a subagent that does not
-// exist. Managed: written when absent, refreshed when meshctl's copy changed,
-// never overwrites a file without the marker.
+// exist. Its model follows the distill setting, so a changed setting lands on
+// the next onboard or upgrade. Managed: written when absent, refreshed when
+// meshctl's copy changed, never overwrites a file without the marker.
 func ensureDistillerAgent(dest string) ([]string, error) {
-	tpl, err := templatesFS.ReadFile("templates/claude/distiller.md")
+	body, err := renderDistillerAgent(dest)
 	if err != nil {
 		return nil, err
 	}
-	body := renderPoolTokens(filepath.Dir(dest), strings.ReplaceAll(string(tpl), "__NAME__", filepath.Base(dest)))
-	out := filepath.Join(dest, ".claude", "agents", "distiller.md")
+	out := filepath.Join(dest, distillerAgentRel)
 	if b, err := os.ReadFile(out); err == nil {
 		cur := string(b)
 		if !strings.Contains(cur, distillerAgentMarker) {
@@ -186,7 +217,7 @@ func (claudeHarness) EmitContext(w io.Writer, event, ctx string) error {
 // subagent (Agent tool, run_in_background), which the boundary nudge triggers.
 // Spawning a second `claude` process would duplicate that work and burn a
 // second context for it.
-func (claudeHarness) DistillCmd(string) []string { return nil }
+func (claudeHarness) DistillCmd(string, string) []string { return nil }
 
 // EmitGate = Claude Code's PreToolUse permission-decision envelope.
 func (claudeHarness) EmitGate(w io.Writer, d GateDecision) error { return EmitGateDecision(w, d) }
@@ -253,11 +284,15 @@ func (opencodeHarness) EmitContext(w io.Writer, event, ctx string) error {
 // V2: --standalone, so the run's server inherits the distill guard env (a run
 // on the shared background service would not, and its session-end would spawn
 // another distill); --auto, because nobody is there to approve its KB writes.
-func (h opencodeHarness) DistillCmd(prompt string) []string {
+func (h opencodeHarness) DistillCmd(prompt, model string) []string {
+	argv := []string{"opencode", "run"}
 	if h.Major() >= 2 {
-		return []string{"opencode", "run", "--standalone", "--auto", prompt}
+		argv = append(argv, "--standalone", "--auto")
 	}
-	return []string{"opencode", "run", prompt}
+	if harnessTakesModel(HarnessOpencode, model) {
+		argv = append(argv, "--model", model)
+	}
+	return append(argv, prompt)
 }
 
 // EmitGate = the raw deny reason; the plugin throws it to block the call.

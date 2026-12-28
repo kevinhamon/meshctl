@@ -698,7 +698,7 @@ Bidirectional file-based handoff — canonical protocol: your pool's ` + "`" + `
 	inboundStanza + `- **Read-back:** ` + "`" + `meshctl sent` + "`" + ` lists requests you sent that came back (answered / declined / needs-info); read each, act, then ` + "`" + `meshctl sent ack <id>` + "`" + `. The session start surfaces them automatically.
 - **Outbound:** ` + "`" + `meshctl send <target> <type> "…"` + "`" + ` writes a request into a peer's inbox; ` + "`" + `meshctl ask <target> <type> "…"` + "`" + ` also dispatches an advisory peer headlessly and blocks for the answer. Route work to the agent that **owns** it (find owners via ` + "`" + `meshctl agent list` + "`" + `); never mutate a peer's KB/board directly.
 - **Blocked on a decision mid-task?** ` + "`" + `meshctl ask <advisor> <type> "…"` + "`" + ` for a synchronous answer; if it returns ` + "`" + `needs-human` + "`" + `, stop and surface to the user.
-- **Under Claude Code, prefer ` + "`" + `meshctl ask <advisor> <type> "…" --in-session` + "`" + `:** it records the dispatch and prints an Agent-tool delegation (` + "`" + `subagent_type: mesh-<advisor>` + "`" + `) — make that call, then read the answer with ` + "`" + `meshctl sent` + "`" + `. The peer runs inside this session; no second terminal.
+- **Under Claude Code or opencode V2, prefer ` + "`" + `meshctl ask <advisor> <type> "…" --in-session` + "`" + `:** it records the dispatch and prints an Agent-tool delegation (` + "`" + `subagent_type: mesh-<advisor>` + "`" + `) — make that call, then read the answer with ` + "`" + `meshctl sent` + "`" + `. The peer runs inside this session; no second terminal.
 - **Hub session — work a peer owns:** when the task is a peer's *work* (its KB, ADRs, repo), not just its opinion, use ` + "`" + `meshctl ask <peer> <type> "…" --in-session --work` + "`" + ` → ` + "`" + `subagent_type: mesh-<peer>-work` + "`" + `. The peer edits and commits in its own workspace (or a worktree, if its own session is live) and ends with a receipt — relay it. Consult (advice only) stays ` + "`" + `--in-session` + "`" + `. Delegating to a peer that ` + "`" + `mutates` + "`" + ` external state asks the human first. Worktree branches land with ` + "`" + `meshctl work merge <id>` + "`" + ` from the peer's own session.
 `
 
@@ -716,10 +716,10 @@ const cognitionSection = `
 
 ## Cognition — maintain your own knowledge base (standing order)
 
-You own a git-tracked ` + "`knowledge/`" + ` KB and **learn over time** — this is not optional.
+You own a git-tracked ` + "`knowledge/`" + ` KB and **learn over time**.
 Run the **` + "`mesh-cognition`" + ` skill** for the full procedure; its short form:
 
-- **Recall at start.** ` + "`meshctl memory recall \"<topic>\" --budget 4000`" + ` (current tier first,
+- **Recall when the work touches your domain.** ` + "`meshctl memory recall \"<topic>\" --budget 4000`" + ` (current tier first,
   bodies inlined), then read the KB files it points to. Your ` + "`knowledge/state.md`" + ` digest
   and ` + "`knowledge/handoff.md`" + ` are auto-injected.
 - **Align before you act.** Reach **shared understanding** with the human first: their
@@ -760,7 +760,7 @@ Run the **` + "`mesh-cognition`" + ` skill** for the full procedure; its short f
   decision in the docs it updates, judge aged candidates, rewrite the digest with
   ` + "`meshctl state set --summary-file <summary>`" + ` (fixed template, ≤40 lines; a promotion).
 - **Handoff at end.** Fill in ` + "`meshctl handoff template`" + ` (fixed sections, ≤40 lines, facts only) and
-  write it in one pass: ` + "`meshctl handoff set <<'EOF' … EOF`" + `.
+  write it with ` + "`meshctl handoff set <<'EOF' … EOF`" + `.
 - **Documents for the person go in ` + "`docs/`" + `.** Designs, reports, briefs and mockups you
   write for the human live in ` + "`docs/`" + ` in your workspace (or a folder ` + "`agent.yaml`" + ` lists under
   ` + "`docs:`" + `), never in a repo you work on. Name them ` + "`YYYY-MM-DD-<slug>.<ext>`" + `; write designs in
@@ -768,8 +768,8 @@ Run the **` + "`mesh-cognition`" + ` skill** for the full procedure; its short f
 - **Repo hygiene (your knowledge is only as safe as your remote).** Your workspace
   must be its own git repo **with a remote** — ` + "`knowledge/`" + ` is durable only
   once committed **and pushed**. If your dir is not a git repo, ` + "`git init`" + ` +
-  commit it now. Then create a remote and push. Session start will keep reminding you
-  until a remote exists — clear it by pushing.
+  commit it now. If it has no remote, tell the human; create one and push only when they
+  say so. Session start keeps reminding you until a remote exists.
 
 Authoritative spec: ` + "`../__POOL_DIR__/doctrine/agent-comms.md`" + ` §Knowledge & Memory.
 `

@@ -135,8 +135,8 @@ func runHarnessContract(t *testing.T, spec HarnessSpec) {
 			if c.PromotionAsk && !c.PreToolGate {
 				t.Errorf("caps %+v: PromotionAsk without PreToolGate", c)
 			}
-			if c.InSessionDistill != (h.DistillCmd("") == nil) {
-				t.Errorf("caps %+v: InSessionDistill must hold exactly when DistillCmd is nil (got %v)", c, h.DistillCmd(""))
+			if c.InSessionDistill != (h.DistillCmd("", "") == nil) {
+				t.Errorf("caps %+v: InSessionDistill must hold exactly when DistillCmd is nil (got %v)", c, h.DistillCmd("", ""))
 			}
 		})
 	}
@@ -230,7 +230,7 @@ func (fakeHarness) EmitContext(w io.Writer, _, ctx string) error {
 	_, err := io.WriteString(w, ctx+"\n")
 	return err
 }
-func (fakeHarness) DistillCmd(prompt string) []string {
+func (fakeHarness) DistillCmd(prompt, _ string) []string {
 	return []string{"fakeharness-bin", "distill", prompt}
 }
 func (fakeHarness) EmitGate(w io.Writer, d GateDecision) error {

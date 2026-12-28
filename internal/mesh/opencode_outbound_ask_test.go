@@ -172,3 +172,48 @@ func TestOpencodeOutbound_QuotedArguments(t *testing.T) {
 		t.Errorf("a GET is not outbound: %+v", d)
 	}
 }
+
+// An old V1-form `permission` allow beats every `permissions` rule, so no
+// appended ask can take effect. The writers must not append one on every run,
+// the upgrade plan must not list it, and the check must name the V1 entry.
+func TestOpencodeV1Allow_NoAppendLoop(t *testing.T) {
+	t.Setenv(opencodeMajorEnv, "2")
+	dir, pm, _ := outboundPool(t, ocOutboundConfig)
+	pm = setHarness(t, dir, pm, HarnessOpencode)
+	legacy := `{"permission": {"edit": {"*": "allow", "../*/intake/**": "deny"}}}`
+	if err := os.WriteFile(filepath.Join(pm.Dir(), "opencode.json"), []byte(legacy), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	first := wireOpencode(t, pm)
+	if second := wireOpencode(t, pm); second != first {
+		t.Fatalf("a second wiring run changed opencode.json:\n%s\n---\n%s", first, second)
+	}
+	pool := `"../` + PoolDirName(dir) + `/*"`
+	if strings.Contains(first, pool) {
+		t.Errorf("appended a pool edit ask the V1 allow overrides:\n%s", first)
+	}
+	actions, warnings := planOpencodeWiring(pm.Dir(), 2)
+	for _, a := range actions {
+		if strings.Contains(a, "pool edits") {
+			t.Errorf("plan lists an action apply cannot do: %q", a)
+		}
+	}
+	if w := strings.Join(warnings, "\n"); !strings.Contains(w, `"permission"."edit" "*": "allow"`) {
+		t.Errorf("plan should name the overriding V1 entry; warnings:\n%s", w)
+	}
+	if opencodeGateAskWired(pm.Dir()) {
+		t.Error("the pool edit ask is overridden, so it is not wired")
+	}
+
+	// Moving the V1 rules into `permissions` lets the next run wire the ask.
+	moved := `{"permissions": [{"action": "edit", "resource": "../*/intake/**", "effect": "deny"}]}`
+	if err := os.WriteFile(filepath.Join(pm.Dir(), "opencode.json"), []byte(moved), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if cfg := wireOpencode(t, pm); !strings.Contains(cfg, pool) {
+		t.Errorf("after the move the pool edit ask should be wired:\n%s", cfg)
+	}
+	if !opencodeGateAskWired(pm.Dir()) || len(opencodeV1Overrides(pm.Dir())) != 0 {
+		t.Error("after the move: want wired and no V1 override")
+	}
+}

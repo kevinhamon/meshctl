@@ -228,6 +228,9 @@ func planClaudeWiring(dir string, _ int) (actions, warnings []string) {
 	if !hasStatusLine(dir) {
 		actions = append(actions, "add the mesh status line to .claude/settings.json")
 	}
+	if distillerAgentStale(dir) {
+		actions = append(actions, "update "+filepath.ToSlash(distillerAgentRel)+" (template or distill model changed)")
+	}
 	if poolRoot := filepath.Dir(dir); IsPool(poolRoot) {
 		if miss := MissingAdditionalDirs(dir, append([]string{poolRoot}, PeerWorkdirs(poolRoot, dir)...)...); len(miss) > 0 {
 			actions = append(actions, "add "+strings.Join(miss, ", ")+" to .claude/settings.local.json additionalDirectories (in-session peers)")
@@ -265,14 +268,17 @@ func planOpencodeWiring(dir string, major int) (actions, warnings []string) {
 	case pluginStale:
 		actions = append(actions, "update "+opencodeTUIRel)
 	}
-	if !opencodeAskWired(dir, false) {
+	if opencodeAskFixable(dir) {
 		actions = append(actions, "add opencode ask rules for promotions to opencode.json")
 	}
-	if miss := missingSubagentAsk(dir, false); len(miss) > 0 {
+	if miss := fixableSubagentAsk(dir); len(miss) > 0 {
 		actions = append(actions, "add opencode subagent ask rules to opencode.json: "+strings.Join(miss, ", "))
 	}
-	if !opencodeGateAskWired(dir) {
+	if opencodeGateAskFixable(dir) {
 		actions = append(actions, "add opencode ask rules for pool edits and outbound surfaces to opencode.json")
+	}
+	if over := opencodeV1Overrides(dir); len(over) > 0 {
+		warnings = append(warnings, opencodeV1OverrideNote(over))
 	}
 	if _, undeclared := opencodeGateAskRules(dir); len(undeclared) > 0 {
 		warnings = append(warnings, "opencode cannot ask on "+strings.Join(undeclared, "; ")+

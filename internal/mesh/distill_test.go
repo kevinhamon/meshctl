@@ -10,10 +10,10 @@ import (
 func TestDistillCmdPerHarness(t *testing.T) {
 	// Claude Code distils via an in-session subagent, so there is nothing to
 	// spawn; opencode has no such primitive and needs a separate process.
-	if got := (claudeHarness{}).DistillCmd("p"); got != nil {
+	if got := (claudeHarness{}).DistillCmd("p", ""); got != nil {
 		t.Errorf("claude DistillCmd = %v, want nil", got)
 	}
-	got := (opencodeHarness{major: 1}).DistillCmd("do the thing") // V2 form: TestOpencode_DistillCmdPerMajor
+	got := (opencodeHarness{major: 1}).DistillCmd("do the thing", "") // V2 form: TestOpencode_DistillCmdPerMajor
 	want := []string{"opencode", "run", "do the thing"}
 	if len(got) != len(want) {
 		t.Fatalf("opencode DistillCmd = %v, want %v", got, want)

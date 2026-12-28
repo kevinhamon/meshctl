@@ -73,6 +73,9 @@ type PoolSettings struct {
 	// (wire_set.go); empty ⇒ every registered harness. An agent's preferred
 	// harness is wired whenever it is installed, listed or not.
 	Harnesses []string `yaml:"harnesses"`
+	// Distill is the pool-wide model for distillation runs; a peer's manifest
+	// overrides it (DistillModel). Empty ⇒ each harness's own default.
+	Distill DistillSettings `yaml:"distill"`
 }
 
 // poolIdentity is the parsed identity file (PoolMarkerPath). `tools` is read

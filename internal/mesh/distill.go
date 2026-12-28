@@ -97,7 +97,7 @@ func SpawnDistillUnder(h Harness, poolRoot string, a *Agent, sessionID string) b
 	if a == nil || DistillingNow() || h.Caps().InSessionDistill {
 		return false
 	}
-	return spawnDistillArgv(a, sessionID, h.DistillCmd(DistillPrompt(poolRoot, a, sessionID)))
+	return spawnDistillArgv(a, sessionID, h.DistillCmd(DistillPrompt(poolRoot, a, sessionID), DistillModel(poolRoot, a, h.Name())))
 }
 
 // SpawnPeerDistill distils a peer's in-session window (a subagent that ran
@@ -115,22 +115,22 @@ func SpawnPeerDistill(poolRoot string, a *Agent, sessionID string) bool {
 		return false
 	}
 	h := HarnessByName(headlessHarness(a, RunningHarness()))
-	return spawnDistillArgv(a, sessionID, peerDistillArgvFor(h, DistillPrompt(poolRoot, a, sessionID)))
+	return spawnDistillArgv(a, sessionID, peerDistillArgvFor(h, DistillPrompt(poolRoot, a, sessionID), DistillModel(poolRoot, a, h.Name())))
 }
 
 // peerDistillArgvs are the headless peer-distill invocations scoped tighter
 // than a harness's own DistillCmd, by harness id.
-var peerDistillArgvs = map[string]func(prompt string) []string{
+var peerDistillArgvs = map[string]func(prompt, model string) []string{
 	HarnessClaude: peerDistillArgv,
 }
 
 // peerDistillArgvFor is the peer-distill argv under h: its scoped form when
 // one is registered above, else h's DistillCmd (nil ⇒ no run).
-func peerDistillArgvFor(h Harness, prompt string) []string {
+func peerDistillArgvFor(h Harness, prompt, model string) []string {
 	if f, ok := peerDistillArgvs[h.Name()]; ok {
-		return f(prompt)
+		return f(prompt, model)
 	}
-	return h.DistillCmd(prompt)
+	return h.DistillCmd(prompt, model)
 }
 
 // peerDistillArgv is the headless Claude Code invocation for a peer distill —
@@ -138,16 +138,21 @@ func peerDistillArgvFor(h Harness, prompt string) []string {
 // Claude session keeps its in-session distiller. The allowlist covers the
 // distiller procedure and nothing more: reads, the recall/consolidate verbs,
 // and writes confined to the peer's candidates and pending decisions. Path
-// rules are relative to the run's cwd, the peer's workspace.
-func peerDistillArgv(prompt string) []string {
-	return []string{"claude", "-p", prompt,
-		"--permission-mode", "default",
+// rules are relative to the run's cwd, the peer's workspace. model "" ⇒
+// Claude Code's default.
+func peerDistillArgv(prompt, model string) []string {
+	argv := []string{"claude", "-p", prompt, "--permission-mode", "default"}
+	// Ahead of the variadic --allowedTools list, never inside it.
+	if harnessTakesModel(HarnessClaude, model) {
+		argv = append(argv, "--model", model)
+	}
+	return append(argv,
 		"--allowedTools", "Read", "Grep", "Glob",
 		"Edit(./knowledge/candidates/**)", "Write(./knowledge/candidates/**)",
-		"Edit(./knowledge/" + PendingDecisionsFile + ")", "Write(./knowledge/" + PendingDecisionsFile + ")",
+		"Edit(./knowledge/"+PendingDecisionsFile+")", "Write(./knowledge/"+PendingDecisionsFile+")",
 		"Bash(meshctl memory recall:*)", "Bash(meshctl memory sessions:*)",
 		"Bash(meshctl intuition recall:*)", "Bash(meshctl kb consolidate:*)",
-	}
+	)
 }
 
 // spawnDistillArgv starts argv detached in the agent's workspace, once per
@@ -221,5 +226,5 @@ func harnessAutoDistills(a *Agent) bool {
 // redundant and would only duplicate the run. Probed with an empty prompt:
 // the argv shape does not depend on the prompt's contents.
 func harnessAutoDistillsUnder(h Harness) bool {
-	return !h.Caps().InSessionDistill && len(h.DistillCmd("")) > 0
+	return !h.Caps().InSessionDistill && len(h.DistillCmd("", "")) > 0
 }

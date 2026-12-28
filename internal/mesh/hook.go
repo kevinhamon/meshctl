@@ -525,11 +525,12 @@ func distillNudge(p HookPayload, agent string, a *Agent) string {
 	if winddown {
 		why = "you signalled a wind-down"
 	}
-	return fmt.Sprintf("[work-boundary detected — %s] Before continuing/closing out, run background "+
+	return fmt.Sprintf("[work-boundary detected — %s] If this session produced something worth keeping (a recurring pattern, a "+
+		"reusable procedure, a failure mode or a consequential decision), run background "+
 		"distillation per your mesh-cognition skill: spawn the `distiller` subagent with "+
 		"run_in_background:true so it mines this session off the main thread, then surface "+
-		"ONLY the decisions it returns (candidates land silently; nothing durable ⇒ it "+
-		"no-ops). Do this once — it will not be asked again this session.", why)
+		"only the decisions it returns. If nothing durable came up, skip it. This is the "+
+		"only reminder this session.", why)
 }
 
 // EmitHookContext writes the injected context in DefaultHarness's envelope.

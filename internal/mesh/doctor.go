@@ -292,6 +292,8 @@ func Doctor(agentsDir string) (findings []DoctorFinding, ok bool) {
 	findings = append(findings, outboundFindings(agentsDir, poolCfg, agents)...)
 	// Pool-level: grants.
 	findings = append(findings, grantFindings(agentsDir, poolCfg, agents)...)
+	// Pool- and peer-level: the distill model settings.
+	findings = append(findings, distillModelFindings(agentsDir, poolCfg, agents)...)
 
 	// Machine-level: every hook runs the bare `meshctl`, so without it on
 	// PATH the harness's hooks fail and the mesh goes quiet.
@@ -564,7 +566,7 @@ func doctorAgentFindingsOn(a *Agent, poolCfg PoolConfig, poolTerms map[string]bo
 		if h := AgentRepoHygiene(a.Dir()); !h.IsRepo {
 			findings = append(findings, DoctorFinding{Agent: a.Name, Level: "warn", Kind: FindingNotRestorable, Message: "workspace is not a git repo — `git init` + commit (knowledge/ unsafe until versioned + pushed; it cannot be rebuilt on another machine)"})
 		} else if !h.HasRemote {
-			findings = append(findings, DoctorFinding{Agent: a.Name, Level: "warn", Kind: FindingNotRestorable, Message: "no git remote — create one and push (knowledge/ lives only on this machine, and it cannot be rebuilt on another machine)"})
+			findings = append(findings, DoctorFinding{Agent: a.Name, Level: "warn", Kind: FindingNotRestorable, Message: "no git remote — ask the human to create one and push (knowledge/ lives only on this machine, and it cannot be rebuilt on another machine)"})
 		} else if msg, action := AgentRepoFinding(a.Dir()); msg != "" {
 			findings = append(findings, DoctorFinding{Agent: a.Name, Level: "warn", Message: msg, Action: action})
 		}

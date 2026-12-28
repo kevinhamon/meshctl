@@ -310,11 +310,11 @@ func TestDistill_FollowsTheRunningHarness(t *testing.T) {
 	if !harnessAutoDistillsUnder(opencodeHarness{major: 2}) || harnessAutoDistillsUnder(claudeHarness{}) {
 		t.Fatal("auto-distil follows the caps")
 	}
-	if argv := peerDistillArgvFor(claudeHarness{}, "p"); len(argv) < 3 || argv[0] != "claude" || argv[1] != "-p" || !hasString(argv, "--allowedTools") {
+	if argv := peerDistillArgvFor(claudeHarness{}, "p", ""); len(argv) < 3 || argv[0] != "claude" || argv[1] != "-p" || !hasString(argv, "--allowedTools") {
 		t.Fatalf("Claude Code peer distill keeps its scoped argv: %v", argv)
 	}
 	oc := opencodeHarness{major: 2}
-	if got, want := strings.Join(peerDistillArgvFor(oc, "p"), " "), strings.Join(oc.DistillCmd("p"), " "); got != want {
+	if got, want := strings.Join(peerDistillArgvFor(oc, "p", ""), " "), strings.Join(oc.DistillCmd("p", ""), " "); got != want {
 		t.Fatalf("a harness with no scoped form uses its DistillCmd: %q vs %q", got, want)
 	}
 

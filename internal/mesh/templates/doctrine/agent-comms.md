@@ -110,7 +110,7 @@ an answer *now*:
 Both write the same request file (schema below) — `ask` just also runs the peer immediately.
 `meshctl ask --detach` writes the request only — no dispatch; poll the id later.
 
-**`meshctl ask … --in-session`** (Claude Code callers): same request file, same guards and
+**`meshctl ask … --in-session`** (Claude Code and opencode V2 callers): same request file, same guards and
 audit trail, but the peer runs as a **subagent of your own session** instead of a second
 process in a second terminal. The command records the dispatch and prints the exact
 Agent-tool call to make next (`subagent_type: mesh-<peer>`, prompt naming the request id);
@@ -121,7 +121,7 @@ it the peer starts with `meshctl agent brief --agent <peer> --request <id>` (its
 handoff, recall and the ask in one shot — its own hooks do not fire in a subagent), reads
 its KB read-only, and answers through `meshctl inbox respond … --agent <peer>`. It has no
 Agent tool and its gate denies dispatch, file writes, git and KB writes, so it cannot chain
-or drift. Limits: the caller's session pays the peer's tokens; opencode callers use plain
+or drift. Limits: the caller's session pays the peer's tokens; opencode V1 callers use plain
 `ask`.
 
 **`meshctl ask … --in-session --work`** (delegated work, the hub-session mode): for
@@ -280,8 +280,8 @@ knowledge (the KB). This is the retrieval loop's **Learn** stage, made concrete.
    (session/obs/file refs). Candidates are proposals, not truth.
 3. **Review + consolidate.** Judge each candidate. If durable and verified, move/rewrite
    it into the right area — `playbooks/` (repeatable procedure), `experience/` (retro /
-   failure mode), a **decision record**, or `glossary.md`/`system-map.md` (facts). Drop the
-   rest. Write the summary file, read the confirmation round, then `meshctl kb finish
+   failure mode), a **decision record**, or `system-map.md` (facts); a new term goes to the pool
+   glossary (`mesh://pool/glossary.md`), not a peer glossary. Drop the rest. Write the summary file, read the confirmation round, then `meshctl kb finish
    --summary-file <summary>`: the human confirms at the prompt, and the merge
    auto-rebuilds the memory index, so `memory recall` now routes to it.
 4. **Leave candidates/ clean.** It is a holding area, not a graveyard — consolidate or
@@ -303,7 +303,7 @@ knowledge (the KB). This is the retrieval loop's **Learn** stage, made concrete.
 frontmatter carries `rule:` + `triggers:`. `meshctl hook pre-tool-use` matches every
 Bash / Write|Edit / MCP tool call against those triggers; the first match per session is
 **denied** with the rule text + note path, and the retry is allowed. Zero context cost
-unless a rule fires. The gate is fail-closed: a tool call it cannot read is denied, not waved through; a rule note that does not parse is skipped. Shell commands that write a gated path (`> intake/x.md`, `sed -i`, `rm` a claim) are denied like file-edit tools. Prose "recall before acting" is skipped under
+unless a rule fires. The gate denies the patterns it recognises (by tool name alone where needed) and denies a tool call whose payload it cannot parse at all; a tool call it does not recognise is allowed, and a rule note that does not parse is skipped. Shell commands that write a gated path (`> intake/x.md`, `sed -i`, `rm` a claim) are denied like file-edit tools. Prose "recall before acting" is skipped under
 task pressure — only gates hold. **Every new standing rule is written this way.**
 
 ```
@@ -323,8 +323,9 @@ triggers:
 - Rules about chat only (nothing to match in a tool call) stay prose.
 - `candidates/` and edits under `knowledge/` are exempt from the gate.
 
-**Optional automation:** a future `meshctl memory distill` may do steps 1–2 (mine +
-draft candidates) only. Step 3 (promotion into truth) always stays human-confirmed.
+**Off the main thread:** the background distiller (`distiller.md` beside this file) runs
+steps 1–2 (mine + draft candidates) only. Step 3 (promotion into truth) always stays
+human-confirmed.
 
 **Capture cross-agent learning on dispatch return.** A dispatched peer (headless or
 in-session consult) may not commit, so anything the answering peer *learned* lives only in the answered
@@ -387,6 +388,7 @@ pushed** — until then it lives on one machine and dies with it.
 
 - `meshctl agent new` inits the local repo for you. If your workspace is *not* a git
   repo (e.g. an onboarded dir), run `git init` and commit now.
-- Create a remote and push. Commit `knowledge/` as you distill.
+- Commit `knowledge/` as you distill. With no remote, tell the human; create one and push
+  only when they say so.
 - The SessionStart surface injects a **persistent reminder** whenever your workspace
   has no remote; it clears automatically once you push. `meshctl doctor` flags it too.

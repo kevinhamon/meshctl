@@ -96,7 +96,7 @@ Schema per entry: `{ cmd, use, avoid, help }` — `use` = one-line purpose; `avo
 use this here (why)"; `help` defaults to `<cmd> --help`. Example:
 
 ```yaml
-# in __POOL_DIR__/pool.yaml
+# in __POOL_DIR__/config.yaml
 tools:
   - { cmd: tea, use: "Gitea CLI — prefer over gh for repos/PRs/releases", help: "tea --help" }
   - { cmd: gh, avoid: "this mesh uses tea" }

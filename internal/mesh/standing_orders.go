@@ -47,6 +47,7 @@ var retiredCommsLines = []string{
 	"Bidirectional file-based handoff — canonical protocol: your pool's `../__POOL_DIR__/doctrine/agent-comms.md`. Inbox: `intake/` (in this workspace). The roster is computed on demand — run `meshctl agent list` (do not maintain a peer list here).",
 	"- **Outbound:** `meshctl send <target> <type> \"…\"` writes a request into a peer's inbox; `meshctl ask <target> <type> \"…\"` also dispatches an advisory peer headlessly and blocks for the answer. State-mutating peers (pm→tracker, developer→code) are `send`-only and human-triggered.",
 	"- **Inbound:** at session start / on \"check intake\", run `meshctl inbox next --claim` (atomic claim) or scan `intake/*.md` for `status: pending`; process by `type`, then write the outcome back with `meshctl inbox respond <id> --status answered|filed|needs-info|needs-human --response \"…\"` (intake files are meshctl-owned — never hand-edit them). **Not yours?** `meshctl inbox decline <id> --reason \"…\" --redirect <owner>` — don't half-answer out-of-domain work.",
+	"- **Under Claude Code, prefer `meshctl ask <advisor> <type> \"…\" --in-session`:** it records the dispatch and prints an Agent-tool delegation (`subagent_type: mesh-<advisor>`) — make that call, then read the answer with `meshctl sent`. The peer runs inside this session; no second terminal.",
 }
 
 // knownCommsSection reports whether every non-blank line of a section body is

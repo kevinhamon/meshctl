@@ -96,11 +96,11 @@ func TestOpencode_ForeignPluginsLeftAlone(t *testing.T) {
 }
 
 func TestOpencode_DistillCmdPerMajor(t *testing.T) {
-	v1 := opencodeHarness{major: 1}.DistillCmd("P")
+	v1 := opencodeHarness{major: 1}.DistillCmd("P", "")
 	if strings.Join(v1, " ") != "opencode run P" {
 		t.Fatalf("V1 distill argv: %v", v1)
 	}
-	v2 := opencodeHarness{major: 2}.DistillCmd("P")
+	v2 := opencodeHarness{major: 2}.DistillCmd("P", "")
 	if !containsArg(v2, "--standalone") || !containsArg(v2, "--auto") || v2[len(v2)-1] != "P" {
 		t.Fatalf("V2 distill argv: %v", v2)
 	}

@@ -116,7 +116,7 @@ func RepoNag(dir string) string {
 		return "⚠ This agent is not a git repo — run `git init` and commit; your knowledge/ is unsafe until versioned + pushed."
 	}
 	if !h.HasRemote {
-		return "⚠ This agent has no git remote — create one and push. Your knowledge/ lives only on this machine until then."
+		return "⚠ This agent has no git remote: tell the human, and create one and push only when they say so. Your knowledge/ lives only on this machine until then."
 	}
 	return ""
 }

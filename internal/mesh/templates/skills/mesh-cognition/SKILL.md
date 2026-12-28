@@ -25,9 +25,12 @@ Your KB is your own git-tracked `knowledge/` tree, in **two tiers**:
 Your contract stays in `CLAUDE.md` + `agent.yaml`. Memory is computed live from
 `knowledge/` — advisory; the KB is authoritative.
 
-## Retrieval loop (do this every session)
+## Retrieval loop
 
 Recognize → Recall → Retrieve → Reconcile → Verify → **Align** → Act → Learn
+
+Use it when the work touches what your KB knows. The order is the usual one, not a
+script: skip the steps the task does not need.
 
 0. **Pending work first.** When session start shows a `# Pending work` block, read it to
    the human before any new work and offer triage now, a subset, or deferral. The human
@@ -303,8 +306,7 @@ confirmed.
 
 Keep an authoritative, git-tracked `knowledge/handoff.md`: *where we are + the next
 concrete step*. Read at start (auto-injected). Write it at session end, or when the
-user asks for a handoff — **in one pass, with no deliberation about format**: the
-format is fixed. Fill in exactly this (also printed by `meshctl handoff template`)
+user asks for a handoff. The format is fixed. Fill in exactly this (also printed by `meshctl handoff template`)
 and send it in one command:
 
 ```
@@ -329,7 +331,7 @@ Rules — that is all there is to decide:
 - **Rewrite the whole thing** each time; never append. Git keeps prior handoffs.
 - Keep the quoted `'EOF'` so nothing is shell-expanded. meshctl adds the timestamp
   and commits the handoff on its own (`meshctl: session handoff`).
-- Don't re-read or second-guess it after writing; `meshctl handoff set` refuses a body
+- `meshctl handoff set` refuses a body
   with a missing section, a leftover placeholder or over budget — fix and resend
   (`--force` writes it anyway).
 
@@ -347,8 +349,8 @@ A document is for reading, not knowledge: distill what should last into `candida
 Your workspace must be its own git repo **with a remote**. `knowledge/` (KB + handoff)
 is durable only once committed **and pushed** — otherwise it dies with this machine.
 `meshctl agent new` inits the local repo; if yours isn't a repo, `git init` + commit.
-Create a remote and push, and commit `knowledge/` as you distill. Session start injects
-a persistent reminder until a remote exists (it clears when you push).
+Commit `knowledge/` as you distill. With no remote, tell the human; create one and push
+only when they say so. Session start injects a persistent reminder until a remote exists.
 
 ## Guardrail
 

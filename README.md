@@ -307,8 +307,9 @@ starts. `harness:` in `agent.yaml` is the preferred one, used for headless runs;
 --all-pools` shows which harnesses each agent in each pool is wired for. Adding a harness:
 see [`docs/adding-a-harness.md`](docs/adding-a-harness.md).
 
-**Safety defaults.** The PreToolUse gate is fail-closed: a tool call it cannot read is
-denied, and shell commands that write a mesh-owned path (`> intake/x.md`, `sed -i`,
+**Safety defaults.** The PreToolUse gate denies the patterns it recognises (by tool name
+alone where needed) and denies a tool call whose payload it cannot parse at all; a tool
+call it does not recognise is allowed. Shell commands that write a mesh-owned path (`> intake/x.md`, `sed -i`,
 `rm` a claim) are denied like file-edit tools; the intake rule is scoped to the current
 pool. Onboarding pre-approves a scoped set of `meshctl` verbs (messaging, inbox,
 cognition, roster, doctor) — not `pool teardown`, `pool forget` or `update`; `pool
@@ -408,6 +409,10 @@ Every agent maintains a git-tracked `knowledge/` KB in two tiers — a **current
   boundary nudge (wind-down phrase or 8 prompts) is on for every agent; on Claude Code it
   spawns the scaffolded `.claude/agents/distiller.md` subagent, on opencode the session-end
   hook runs the distiller. Narrow it with `AGENT_MESH_DISTILL_NUDGE_AGENTS=a,b` or `none`.
+  The distiller's model is set by a `distill:` block (`model:`, plus `models:` per harness)
+  in `pool/config.yaml` for every agent, or in an `agent.yaml` for that agent alone; unset,
+  each harness keeps its own default. The headless runs read it when they start; the
+  Claude Code subagent picks it up on the next `onboard` or `pool upgrade`.
 - **Handoff and state:** `meshctl handoff set` writes the resume point and `meshctl state
   set --summary-file <summary>` the current-state digest, both from a fixed template and both refusing a body that
   fails lint; both are injected at session start. `meshctl doctor` validates manifests +

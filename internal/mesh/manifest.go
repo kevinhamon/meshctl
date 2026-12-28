@@ -46,7 +46,10 @@ type Agent struct {
 	// a model name one harness resolves may mean nothing to another. Read the
 	// effective model through ModelFor.
 	Models map[string]string `yaml:"models,omitempty"`
-	Repo   string            `yaml:"repo,omitempty"`
+	// Distill sets the model this peer's distillation runs under, over the
+	// pool config's `distill:` block. Read it through DistillModel.
+	Distill DistillSettings `yaml:"distill,omitempty"`
+	Repo    string          `yaml:"repo,omitempty"`
 	// Workdirs are local repo paths (~ allowed) this agent may write when it
 	// does delegated work in a hub session, besides its workspace.
 	Workdirs []string `yaml:"workdirs,omitempty"`

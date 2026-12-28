@@ -131,11 +131,17 @@ func (ps ocPerms) ruleHolds(r ocPermRule) bool {
 }
 
 // missingGateAskRules lists the rules of opencodeGateAskRules the project
-// config does not already satisfy, in order.
+// config does not already satisfy and an appended rule can, in order. An ask a
+// V1-form allow overrides is left out: opencodeV1Overrides reports it.
 func missingGateAskRules(agentDir string, ps ocPerms) []ocPermRule {
 	want, _ := opencodeGateAskRules(agentDir)
 	var out []ocPermRule
 	for _, r := range want {
+		if r.Effect != "allow" {
+			if _, blocked := ps.v1AllowOver(globSample(r.Action), globSample(r.Resource)); blocked {
+				continue
+			}
+		}
 		if !ps.ruleHolds(r) {
 			out = append(out, r)
 			ps.rules = append(ps.rules, r) // later rules are judged with this one in place
@@ -147,7 +153,20 @@ func missingGateAskRules(agentDir string, ps ocPerms) []ocPermRule {
 // opencodeGateAskWired reports whether dir's opencode.json asks on pool edits
 // and on every outbound pattern the agent's surfaces have.
 func opencodeGateAskWired(dir string) bool {
-	return len(missingGateAskRules(dir, readOcPerms(dir, false))) == 0
+	ps := readOcPerms(dir, false)
+	want, _ := opencodeGateAskRules(dir)
+	for _, r := range want {
+		if !ps.ruleHolds(r) {
+			return false
+		}
+	}
+	return true
+}
+
+// opencodeGateAskFixable reports whether appending rules would wire an ask
+// on pool edits or outbound surfaces that is missing now.
+func opencodeGateAskFixable(dir string) bool {
+	return len(missingGateAskRules(dir, readOcPerms(dir, false))) > 0
 }
 
 // ensureOpencodeGateAskRules appends the missing pool and outbound ask rules

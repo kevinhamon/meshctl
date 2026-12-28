@@ -220,7 +220,7 @@ func cognitionTriggerFindings(a *Agent) []DoctorFinding {
 
 	// Harnesses that spawn a background run need their CLI present; without it
 	// SpawnDistill fails the PATH lookup and returns silently.
-	if argv := HarnessFor(a).DistillCmd(""); len(argv) > 0 && !ToolOnPath(argv[0]) {
+	if argv := HarnessFor(a).DistillCmd("", ""); len(argv) > 0 && !ToolOnPath(argv[0]) {
 		out = append(out, DoctorFinding{Agent: a.Name, Level: "warn",
 			Message: "harness=" + a.HarnessName() + " distils by running `" + argv[0] +
 				"`, which is not on $PATH — session-end distillation will no-op silently"})
@@ -244,7 +244,7 @@ func cognitionTriggerFindings(a *Agent) []DoctorFinding {
 			if rel == "" {
 				continue
 			}
-			if h := HarnessByName(id); !h.Caps().InSessionDistill || len(h.DistillCmd("")) > 0 {
+			if h := HarnessByName(id); !h.Caps().InSessionDistill || len(h.DistillCmd("", "")) > 0 {
 				continue
 			}
 			if !fileExists(filepath.Join(a.Dir(), filepath.FromSlash(rel))) {
@@ -411,18 +411,21 @@ func opencodeGateFindings(a *Agent) []DoctorFinding {
 		case pluginStale:
 			out = append(out, f("warn", "mesh status panel stale ("+opencodeTUIRel+") — "+onboard))
 		}
-		if !opencodeAskWired(a.Dir(), false) {
+		if over := opencodeV1Overrides(a.Dir()); len(over) > 0 {
+			out = append(out, f("error", opencodeV1OverrideNote(over)))
+		}
+		if opencodeAskFixable(a.Dir()) {
 			out = append(out, f("error", "opencode.json lacks the ask rules for promotions, so `kb finish`, `kb confirm` "+
 				"and `state set` are refused; "+onboard))
 		}
-		if !opencodeGateAskWired(a.Dir()) {
+		if opencodeGateAskFixable(a.Dir()) {
 			out = append(out, f("error", "opencode.json lacks the ask rules for pool edits or outbound surfaces, so those calls are refused; "+onboard))
 		}
 		if _, undeclared := opencodeGateAskRules(a.Dir()); len(undeclared) > 0 {
 			out = append(out, f("warn", "opencode cannot ask on "+strings.Join(undeclared, "; ")+
 				" — declare the surface's `ask.opencode` patterns in the pool config, or those calls are refused under opencode"))
 		}
-		if miss := missingSubagentAsk(a.Dir(), false); len(miss) > 0 {
+		if miss := fixableSubagentAsk(a.Dir()); len(miss) > 0 {
 			out = append(out, f("warn", "opencode.json lacks the subagent ask rules for state-mutating peers ("+strings.Join(miss, ", ")+
 				"), so delegating work to them is refused; "+onboard))
 		}

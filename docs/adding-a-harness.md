@@ -56,7 +56,7 @@ Implement the `Harness` interface (`internal/mesh/harness.go`):
 | `SkillDir(dest, name)` | Where that skill lives, inside the workspace. |
 | `EmitContext(w, event, ctx)` | Writes injected context in the form your bridge consumes. Empty context writes nothing. |
 | `EmitGate(w, decision)` | Writes a gate decision in the form your bridge consumes. Allow writes nothing; deny and ask write something. A harness that cannot put an ask to the human writes an ask as a deny. |
-| `DistillCmd(prompt)` | The argv of one background distillation run, or nil when distillation runs inside the session. |
+| `DistillCmd(prompt, model)` | The argv of one background distillation run under `model` (`""` means the harness default; drop a name your harness cannot take), or nil when distillation runs inside the session. |
 
 ### Capabilities
 

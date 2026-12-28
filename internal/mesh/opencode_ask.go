@@ -150,12 +150,72 @@ func (ps ocPerms) effect(action, resource string) string {
 			eff = r.Effect
 		}
 	}
-	for _, r := range ps.v1 {
-		if r.Effect == "allow" && ocGlob(r.Action, action) && ocGlob(r.Resource, resource) {
-			return "allow"
-		}
+	if _, ok := ps.v1AllowOver(action, resource); ok {
+		return "allow"
 	}
 	return eff
+}
+
+// v1AllowOver is the V1-form allow that beats every V2 rule on this action and
+// resource, if there is one. No rule appended to `permissions` changes that
+// call's effect, so the writers skip such a rule instead of appending it on
+// every run, and the checks name the V1 entry for the human to move.
+func (ps ocPerms) v1AllowOver(action, resource string) (ocPermRule, bool) {
+	for _, r := range ps.v1 {
+		if r.Effect == "allow" && ocGlob(r.Action, action) && ocGlob(r.Resource, resource) {
+			return r, true
+		}
+	}
+	return ocPermRule{}, false
+}
+
+// v1Text names a V1-form entry as it reads in opencode.json.
+func (r ocPermRule) v1Text() string {
+	if r.Action == "*" {
+		return `"permission": "` + r.Effect + `"`
+	}
+	tool := r.Action
+	if tool == "shell" {
+		tool = "bash"
+	}
+	return `"permission"."` + tool + `" "` + r.Resource + `": "` + r.Effect + `"`
+}
+
+// opencodeV1Overrides lists the V1-form allows in dir's opencode.json that
+// beat an ask the mesh wires (promotions, pool edits, outbound surfaces,
+// delegations to mutating peers). Each one leaves those calls refused under
+// opencode, and only moving the entry into `permissions` fixes it.
+func opencodeV1Overrides(dir string) []string {
+	ps := readOcPerms(dir, false)
+	seen := map[string]bool{}
+	var out []string
+	note := func(action, resource string) {
+		if r, ok := ps.v1AllowOver(action, resource); ok && !seen[r.v1Text()] {
+			seen[r.v1Text()] = true
+			out = append(out, r.v1Text())
+		}
+	}
+	for _, r := range opencodeAskRules {
+		note("shell", r.Sample)
+	}
+	want, _ := opencodeGateAskRules(dir)
+	for _, r := range want {
+		if r.Effect != "allow" {
+			note(globSample(r.Action), globSample(r.Resource))
+		}
+	}
+	for _, name := range mutatingWorkPeers(dir) {
+		note("subagent", name)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// opencodeV1OverrideNote is the finding for opencodeV1Overrides.
+func opencodeV1OverrideNote(overrides []string) string {
+	return "opencode.json's old `permission` block (" + strings.Join(overrides, ", ") + ") allows calls the mesh asks on, " +
+		"and opencode applies it over the `permissions` rules, so those calls are refused under opencode — move the block's " +
+		"rules into `permissions` and drop that allow"
 }
 
 // mutatingWorkPeers are the in-session work definitions a caller holds for
@@ -189,11 +249,24 @@ func missingSubagentAsk(callerDir string, withEnv bool) []string {
 	return out
 }
 
+// fixableSubagentAsk is missingSubagentAsk less the names a V1-form allow
+// overrides, which no appended rule can fix.
+func fixableSubagentAsk(callerDir string) []string {
+	ps := readOcPerms(callerDir, false)
+	var out []string
+	for _, name := range missingSubagentAsk(callerDir, false) {
+		if _, blocked := ps.v1AllowOver("subagent", name); !blocked {
+			out = append(out, name)
+		}
+	}
+	return out
+}
+
 // ensureOpencodeSubagentAsk appends a subagent ask rule to the caller's
 // opencode.json for each mutating work definition opencode would not ask on.
 // Add-only; appended last, since the last matching rule wins.
 func ensureOpencodeSubagentAsk(callerDir string) ([]string, error) {
-	missing := missingSubagentAsk(callerDir, false)
+	missing := fixableSubagentAsk(callerDir)
 	if len(missing) == 0 {
 		return nil, nil
 	}
@@ -255,6 +328,21 @@ func opencodeAskWired(dir string, withEnv bool) bool {
 	return true
 }
 
+// opencodeAskFixable reports whether appending ask rules would make opencode
+// ask on a gate-asked command it does not ask on now.
+func opencodeAskFixable(dir string) bool {
+	ps := readOcPerms(dir, false)
+	for _, r := range opencodeAskRules {
+		if ps.shellEffect(r.Sample) == "ask" {
+			continue
+		}
+		if _, blocked := ps.v1AllowOver("shell", r.Sample); !blocked {
+			return true
+		}
+	}
+	return false
+}
+
 // ensureOpencodeAskRules appends the ask rule for each gate-asked command the
 // project config does not already ask on. Appended last, since the last
 // matching rule wins. Returns the resources it added.
@@ -266,6 +354,9 @@ func ensureOpencodeAskRules(root map[string]any) []string {
 	for _, r := range opencodeAskRules {
 		if ps.shellEffect(r.Sample) == "ask" {
 			continue
+		}
+		if _, blocked := ps.v1AllowOver("shell", r.Sample); blocked {
+			continue // opencodeV1Overrides reports it
 		}
 		arr = append(arr, map[string]any{"action": "shell", "resource": r.Resource, "effect": "ask"})
 		ps.rules = append(ps.rules, ocPermRule{"shell", r.Resource, "ask"})
