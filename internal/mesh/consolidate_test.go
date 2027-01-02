@@ -238,6 +238,52 @@ func TestStateLintAndSet(t *testing.T) {
 	}
 }
 
+func TestKBConsolidate_StateDigestStamp(t *testing.T) {
+	a := &Agent{Name: "depot", dir: t.TempDir()}
+	writeKB(t, a, "decisions/0003-upsert.md", "---\nstatus: accepted\ndate: 2026-10-14\nupdates: [state.md]\n---\n# 0003. Upsert\n")
+	now := time.Date(2026, 10, 15, 0, 0, 0, 0, time.UTC)
+	old := now.AddDate(0, -1, 0)
+	for _, tc := range []struct {
+		name         string
+		stamp, mtime time.Time
+		wantDebt     int
+	}{
+		{"touched old digest", old, now, 1},
+		{"fresh digest with old mtime", now, old, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if err := StateSet(a, "## Now\nOrders.\n## Active\n## Recently decided\n## Open questions\n", tc.stamp); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Chtimes(StatePath(a), tc.mtime, tc.mtime); err != nil {
+				t.Fatal(err)
+			}
+			r := KBConsolidate(a, now)
+			if len(r.NotInDigest) != tc.wantDebt || len(r.Unlanded) != tc.wantDebt {
+				t.Fatalf("want %d decision(s) in each list, got digest=%v unlanded=%v", tc.wantDebt, r.NotInDigest, r.Unlanded)
+			}
+		})
+	}
+}
+
+func TestStateDigestDate_FallsBackToFileDate(t *testing.T) {
+	a := &Agent{dir: t.TempDir()}
+	mtime := time.Date(2026, 10, 15, 0, 0, 0, 0, time.UTC)
+	for _, body := range []string{
+		"## Now\nLegacy digest\n",
+		"<!-- meshctl state — depot updated invalid. -->\n## Now\n",
+		"## Now\n<!-- meshctl state — depot updated 2026-01-01T00:00:00Z. -->\n",
+	} {
+		path := writeKB(t, a, StateFile, body)
+		if err := os.Chtimes(path, mtime, mtime); err != nil {
+			t.Fatal(err)
+		}
+		if got, ok := newKBDater(a.Dir()).date(StateFile); !ok || !got.Equal(mtime) {
+			t.Errorf("digest %q: got %v, %v, want file date %v", body, got, ok, mtime)
+		}
+	}
+}
+
 func TestKBConsolidate_DebtAndDoctor(t *testing.T) {
 	dir := meshRoot(t)
 	a := newTestAgent(t, dir, "depot", true, nil)
